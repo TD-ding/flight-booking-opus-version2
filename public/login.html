@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container" style="max-width:420px">
+    <h1>Login</h1>
+    <div class="card">
+      <div id="msg"></div>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input id="username" required />
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" type="password" required />
+        </div>
+        <button class="btn" type="submit" style="width:100%">Login</button>
+      </form>
+      <p class="mt muted text-center">No account? <a href="/register.html">Register</a></p>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    renderNav('login');
+    const msg = document.getElementById('msg');
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.innerHTML = '';
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      try {
+        const data = await api('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        });
+        Auth.set(data.token, data.user);
+        const redirect = getQueryParam('redirect');
+        if (redirect) window.location.href = redirect;
+        else if (data.user.role === 'admin') window.location.href = '/admin/index.html';
+        else window.location.href = '/index.html';
+      } catch (err) {
+        msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

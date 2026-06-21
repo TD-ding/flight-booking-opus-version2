@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Booking - Search</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Search Flights</h1>
+    <div class="card">
+      <div class="search-row">
+        <div class="form-group" style="margin-bottom:0">
+          <label for="from">From</label>
+          <input id="from" placeholder="e.g. Beijing" />
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label for="to">To</label>
+          <input id="to" placeholder="e.g. Shanghai" />
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label for="date">Date</label>
+          <input id="date" type="date" />
+        </div>
+        <button class="btn" id="search-btn">Search</button>
+      </div>
+    </div>
+
+    <div id="results"></div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    renderNav('home');
+
+    const resultsEl = document.getElementById('results');
+
+    async function loadFlights() {
+      const from = document.getElementById('from').value.trim();
+      const to = document.getElementById('to').value.trim();
+      const date = document.getElementById('date').value;
+      const params = new URLSearchParams();
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+      if (date) params.set('date', date);
+
+      resultsEl.innerHTML = '<p class="muted">Loading...</p>';
+      try {
+        const data = await api('/flights?' + params.toString());
+        renderFlights(data.flights);
+      } catch (err) {
+        resultsEl.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderFlights(flights) {
+      if (!flights.length) {
+        resultsEl.innerHTML = '<div class="card text-center muted">No flights found.</div>';
+        return;
+      }
+      resultsEl.innerHTML = flights.map((f) => {
+        const soldOut = f.seatsAvailable <= 0;
+        return `
+        <div class="card flight-card">
+          <div>
+            <div class="flight-route">${escapeHtml(f.from)} → ${escapeHtml(f.to)}</div>
+            <div class="flight-meta">
+              ${escapeHtml(f.airline)} · ${escapeHtml(f.flightNo)}<br/>
+              Dep: ${formatDateTime(f.departureTime)} · Arr: ${formatDateTime(f.arrivalTime)}
+            </div>
+            <div style="margin-top:6px">
+              ${soldOut
+                ? '<span class="badge badge-danger">Sold out</span>'
+                : `<span class="badge badge-success">${f.seatsAvailable} seats left</span>`}
+            </div>
+          </div>
+          <div class="text-center">
+            <div class="flight-price">¥${f.price}</div>
+            <a class="btn btn-sm mt" href="/flight.html?id=${encodeURIComponent(f.id)}">View / Book</a>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('search-btn').addEventListener('click', loadFlights);
+    ['from', 'to', 'date'].forEach((id) => {
+      document.getElementById(id).addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loadFlights();
+      });
+    });
+
+    loadFlights();
+  </script>
+</body>
+</html>

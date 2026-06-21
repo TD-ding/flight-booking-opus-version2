@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - Flights</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1>Admin · Flights</h1>
+      <div class="nav-links">
+        <a href="/admin/index.html" style="color:var(--primary)">Flights</a>
+        <a href="/admin/orders.html">Orders</a>
+        <a href="/index.html">Site</a>
+        <a href="#" id="logout-link2">Logout</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <button class="btn" id="new-flight-btn">+ New Flight</button>
+    </div>
+
+    <div id="msg"></div>
+    <div class="card">
+      <table id="flights-table">
+        <thead>
+          <tr>
+            <th>Flight</th><th>Route</th><th>Departure</th><th>Price</th><th>Seats</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="flights-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    // Guard: admin only.
+    if (!Auth.isLoggedIn()) {
+      window.location.href = '/login.html?redirect=' + encodeURIComponent('/admin/index.html');
+    } else if (!Auth.isAdmin()) {
+      document.body.innerHTML = '<div class="container"><div class="alert alert-error">Admin access required.</div></div>';
+    }
+
+    document.getElementById('logout-link2').addEventListener('click', (e) => {
+      e.preventDefault(); Auth.clear(); window.location.href = '/login.html';
+    });
+
+    const body = document.getElementById('flights-body');
+    const msg = document.getElementById('msg');
+    let flights = [];
+
+    async function load() {
+      try {
+        const data = await api('/flights');
+        flights = data.flights;
+        render();
+      } catch (err) {
+        msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function render() {
+      if (!flights.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted text-center">No flights</td></tr>';
+        return;
+      }
+      body.innerHTML = flights.map((f) => `
+        <tr>
+          <td>${escapeHtml(f.airline)}<br/><span class="muted">${escapeHtml(f.flightNo)}</span></td>
+          <td>${escapeHtml(f.from)} → ${escapeHtml(f.to)}</td>
+          <td>${formatDateTime(f.departureTime)}</td>
+          <td>¥${f.price}</td>
+          <td>${f.seatsAvailable}/${f.seatsTotal}</td>
+          <td>
+            <div class="row-actions">
+              <button class="btn btn-sm btn-secondary" data-edit="${escapeHtml(f.id)}">Edit</button>
+              <button class="btn btn-sm btn-danger" data-del="${escapeHtml(f.id)}">Delete</button>
+            </div>
+          </td>
+        </tr>`).join('');
+
+      body.querySelectorAll('[data-edit]').forEach((b) =>
+        b.addEventListener('click', () => openForm(flights.find((f) => f.id === b.dataset.edit))));
+      body.querySelectorAll('[data-del]').forEach((b) =>
+        b.addEventListener('click', () => del(b.dataset.del)));
+    }
+
+    function toLocalInput(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d)) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openForm(flight) {
+      const isEdit = !!flight;
+      const f = flight || {};
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal">
+            <h2>${isEdit ? 'Edit Flight' : 'New Flight'}</h2>
+            <div id="form-msg"></div>
+            <div class="form-group"><label>Flight No</label><input id="ff-flightNo" value="${escapeHtml(f.flightNo || '')}" /></div>
+            <div class="form-group"><label>Airline</label><input id="ff-airline" value="${escapeHtml(f.airline || '')}" /></div>
+            <div class="form-group"><label>From</label><input id="ff-from" value="${escapeHtml(f.from || '')}" /></div>
+            <div class="form-group"><label>To</label><input id="ff-to" value="${escapeHtml(f.to || '')}" /></div>
+            <div class="form-group"><label>Departure</label><input id="ff-dep" type="datetime-local" value="${toLocalInput(f.departureTime)}" /></div>
+            <div class="form-group"><label>Arrival</label><input id="ff-arr" type="datetime-local" value="${toLocalInput(f.arrivalTime)}" /></div>
+            <div class="form-group"><label>Price</label><input id="ff-price" type="number" min="0" value="${f.price != null ? f.price : ''}" /></div>
+            <div class="form-group"><label>Total Seats</label><input id="ff-seats" type="number" min="0" value="${f.seatsTotal != null ? f.seatsTotal : ''}" /></div>
+            <div class="row-actions mt">
+              <button class="btn" id="ff-save">Save</button>
+              <button class="btn btn-secondary" id="ff-cancel">Cancel</button>
+            </div>
+          </div>
+        </div>`;
+
+      document.getElementById('ff-cancel').addEventListener('click', () => root.innerHTML = '');
+      document.getElementById('ff-save').addEventListener('click', () => save(isEdit ? f.id : null));
+    }
+
+    async function save(id) {
+      const dep = document.getElementById('ff-dep').value;
+      const arr = document.getElementById('ff-arr').value;
+      const payload = {
+        flightNo: document.getElementById('ff-flightNo').value.trim(),
+        airline: document.getElementById('ff-airline').value.trim(),
+        from: document.getElementById('ff-from').value.trim(),
+        to: document.getElementById('ff-to').value.trim(),
+        departureTime: dep ? new Date(dep).toISOString() : '',
+        arrivalTime: arr ? new Date(arr).toISOString() : '',
+        price: Number(document.getElementById('ff-price').value),
+        seatsTotal: Number(document.getElementById('ff-seats').value),
+      };
+      const formMsg = document.getElementById('form-msg');
+      try {
+        if (id) {
+          await api('/flights/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+          await api('/flights', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        document.getElementById('modal-root').innerHTML = '';
+        load();
+      } catch (err) {
+        formMsg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function del(id) {
+      if (!confirm('Delete this flight?')) return;
+      try {
+        await api('/flights/' + encodeURIComponent(id), { method: 'DELETE' });
+        load();
+      } catch (err) {
+        msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('new-flight-btn').addEventListener('click', () => openForm(null));
+    load();
+  </script>
+</body>
+</html>

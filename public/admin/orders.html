@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - Orders</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1>Admin · Orders</h1>
+      <div class="nav-links">
+        <a href="/admin/index.html">Flights</a>
+        <a href="/admin/orders.html" style="color:var(--primary)">Orders</a>
+        <a href="/index.html">Site</a>
+        <a href="#" id="logout-link2">Logout</a>
+      </div>
+    </div>
+
+    <div id="msg"></div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th><th>User</th><th>Flight</th><th>Passenger</th><th>Qty</th><th>Total</th><th>Status</th><th>Created</th>
+          </tr>
+        </thead>
+        <tbody id="orders-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    if (!Auth.isLoggedIn()) {
+      window.location.href = '/login.html?redirect=' + encodeURIComponent('/admin/orders.html');
+    } else if (!Auth.isAdmin()) {
+      document.body.innerHTML = '<div class="container"><div class="alert alert-error">Admin access required.</div></div>';
+    }
+
+    document.getElementById('logout-link2').addEventListener('click', (e) => {
+      e.preventDefault(); Auth.clear(); window.location.href = '/login.html';
+    });
+
+    const body = document.getElementById('orders-body');
+    const msg = document.getElementById('msg');
+
+    async function load() {
+      try {
+        const { orders } = await api('/orders/all');
+        if (!orders.length) {
+          body.innerHTML = '<tr><td colspan="8" class="muted text-center">No orders</td></tr>';
+          return;
+        }
+        body.innerHTML = orders.map((o) => {
+          const f = o.flight;
+          const route = f ? `${escapeHtml(f.from)} → ${escapeHtml(f.to)} (${escapeHtml(f.flightNo)})` : '(removed)';
+          const badge = o.status === 'cancelled'
+            ? '<span class="badge badge-muted">Cancelled</span>'
+            : '<span class="badge badge-success">Confirmed</span>';
+          return `
+            <tr>
+              <td>${escapeHtml(o.id)}</td>
+              <td>${escapeHtml(o.username)}</td>
+              <td>${route}</td>
+              <td>${escapeHtml(o.passengerName)}</td>
+              <td>${o.quantity}</td>
+              <td>¥${o.totalPrice}</td>
+              <td>${badge}</td>
+              <td>${formatDateTime(o.createdAt)}</td>
+            </tr>`;
+        }).join('');
+      } catch (err) {
+        msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>

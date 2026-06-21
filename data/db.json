@@ -1,0 +1,50 @@
+{
+  "users": [
+    {
+      "id": "u-admin",
+      "username": "admin",
+      "passwordHash": "$2a$10$3MdY9/rrNhkaChHbvg.IuelO9DFwbi8Nir.UaUdlM6wrg0ZT9IQZq",
+      "role": "admin",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "flights": [
+    {
+      "id": "f-1001",
+      "flightNo": "CA1831",
+      "airline": "Air China",
+      "from": "Beijing",
+      "to": "Shanghai",
+      "departureTime": "2026-07-01T08:00:00.000Z",
+      "arrivalTime": "2026-07-01T10:15:00.000Z",
+      "price": 880,
+      "seatsTotal": 180,
+      "seatsAvailable": 180
+    },
+    {
+      "id": "f-1002",
+      "flightNo": "MU5102",
+      "airline": "China Eastern",
+      "from": "Shanghai",
+      "to": "Guangzhou",
+      "departureTime": "2026-07-01T14:30:00.000Z",
+      "arrivalTime": "2026-07-01T17:00:00.000Z",
+      "price": 1020,
+      "seatsTotal": 200,
+      "seatsAvailable": 200
+    },
+    {
+      "id": "f-1003",
+      "flightNo": "CZ3104",
+      "airline": "China Southern",
+      "from": "Guangzhou",
+      "to": "Beijing",
+      "departureTime": "2026-07-02T09:00:00.000Z",
+      "arrivalTime": "2026-07-02T12:10:00.000Z",
+      "price": 1340,
+      "seatsTotal": 160,
+      "seatsAvailable": 160
+    }
+  ],
+  "orders": []
+}

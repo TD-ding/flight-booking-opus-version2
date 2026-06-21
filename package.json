@@ -1,0 +1,21 @@
+{
+  "name": "flight-booking",
+  "version": "1.0.0",
+  "description": "A flight booking website with user frontend and admin backend",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "keywords": [
+    "flight",
+    "booking",
+    "express"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

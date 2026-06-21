@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>My Orders</h1>
+    <div id="orders"></div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    renderNav('orders');
+
+    const ordersEl = document.getElementById('orders');
+
+    if (!Auth.isLoggedIn()) {
+      window.location.href = '/login.html?redirect=' + encodeURIComponent('/orders.html');
+    }
+
+    async function load() {
+      ordersEl.innerHTML = '<p class="muted">Loading...</p>';
+      try {
+        const { orders } = await api('/orders');
+        render(orders);
+      } catch (err) {
+        ordersEl.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function render(orders) {
+      if (!orders.length) {
+        ordersEl.innerHTML = '<div class="card text-center muted">You have no orders yet. <a href="/index.html">Search flights</a></div>';
+        return;
+      }
+      ordersEl.innerHTML = orders.map((o) => {
+        const f = o.flight;
+        const route = f ? `${escapeHtml(f.from)} → ${escapeHtml(f.to)}` : '(flight removed)';
+        const info = f ? `${escapeHtml(f.airline)} · ${escapeHtml(f.flightNo)} · ${formatDateTime(f.departureTime)}` : '';
+        const cancelled = o.status === 'cancelled';
+        return `
+          <div class="card">
+            <div class="flight-card">
+              <div>
+                <div class="flight-route">${route}</div>
+                <div class="flight-meta">${info}</div>
+                <div class="muted" style="font-size:13px;margin-top:4px">
+                  Passenger: ${escapeHtml(o.passengerName)} · Qty: ${o.quantity} · Order ${escapeHtml(o.id)}
+                </div>
+                <div style="margin-top:6px">
+                  ${cancelled
+                    ? '<span class="badge badge-muted">Cancelled</span>'
+                    : '<span class="badge badge-success">Confirmed</span>'}
+                </div>
+              </div>
+              <div class="text-center">
+                <div class="flight-price">¥${o.totalPrice}</div>
+                ${cancelled ? '' : `<button class="btn btn-sm btn-danger mt" data-cancel="${escapeHtml(o.id)}">Cancel</button>`}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      ordersEl.querySelectorAll('[data-cancel]').forEach((btn) => {
+        btn.addEventListener('click', () => cancelOrder(btn.dataset.cancel, btn));
+      });
+    }
+
+    async function cancelOrder(id, btn) {
+      if (!confirm('Cancel this order? Seats will be released.')) return;
+      btn.disabled = true;
+      try {
+        await api('/orders/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+        load();
+      } catch (err) {
+        btn.disabled = false;
+        alert(err.message);
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>

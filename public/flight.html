@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Detail</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <p><a href="/index.html">&larr; Back to search</a></p>
+    <div id="detail"></div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    renderNav('home');
+
+    const detailEl = document.getElementById('detail');
+    const flightId = getQueryParam('id');
+
+    async function load() {
+      if (!flightId) {
+        detailEl.innerHTML = '<div class="alert alert-error">Missing flight id.</div>';
+        return;
+      }
+      try {
+        const { flight } = await api('/flights/' + encodeURIComponent(flightId));
+        render(flight);
+      } catch (err) {
+        detailEl.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function render(f) {
+      const soldOut = f.seatsAvailable <= 0;
+      detailEl.innerHTML = `
+        <h1>${escapeHtml(f.from)} → ${escapeHtml(f.to)}</h1>
+        <div class="card">
+          <h2>${escapeHtml(f.airline)} · ${escapeHtml(f.flightNo)}</h2>
+          <table>
+            <tr><th>Departure</th><td>${formatDateTime(f.departureTime)}</td></tr>
+            <tr><th>Arrival</th><td>${formatDateTime(f.arrivalTime)}</td></tr>
+            <tr><th>Price</th><td class="flight-price">¥${f.price}</td></tr>
+            <tr><th>Seats available</th><td>${f.seatsAvailable} / ${f.seatsTotal}</td></tr>
+          </table>
+        </div>
+
+        <div class="card" id="book-card">
+          <h2>Book this flight</h2>
+          <div id="book-msg"></div>
+          ${soldOut ? '<div class="alert alert-error">This flight is sold out.</div>' : `
+            <div class="form-group">
+              <label for="passenger">Passenger name</label>
+              <input id="passenger" placeholder="Full name" />
+            </div>
+            <div class="form-group">
+              <label for="qty">Quantity</label>
+              <input id="qty" type="number" min="1" max="${f.seatsAvailable}" value="1" />
+            </div>
+            <button class="btn" id="book-btn">Confirm booking</button>
+          `}
+        </div>
+      `;
+
+      const bookBtn = document.getElementById('book-btn');
+      if (bookBtn) bookBtn.addEventListener('click', () => book(f));
+    }
+
+    async function book(f) {
+      const msg = document.getElementById('book-msg');
+      msg.innerHTML = '';
+
+      if (!Auth.isLoggedIn()) {
+        msg.innerHTML = `<div class="alert alert-error">Please <a href="/login.html?redirect=${encodeURIComponent(location.pathname + location.search)}">login</a> to book.</div>`;
+        return;
+      }
+
+      const passengerName = document.getElementById('passenger').value.trim();
+      const quantity = Number(document.getElementById('qty').value) || 1;
+      const btn = document.getElementById('book-btn');
+      btn.disabled = true;
+      try {
+        const { order } = await api('/orders', {
+          method: 'POST',
+          body: JSON.stringify({ flightId: f.id, quantity, passengerName }),
+        });
+        msg.innerHTML = `<div class="alert alert-success">Booking confirmed! Total ¥${order.totalPrice}. <a href="/orders.html">View my orders</a></div>`;
+        // Refresh detail to reflect updated seats.
+        load();
+      } catch (err) {
+        btn.disabled = false;
+        msg.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
